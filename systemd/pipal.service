@@ -4,7 +4,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/home/pi/pipal/venv/bin/python /home/pi/pipal/pipal.py
+ExecStart=/home/pi/pipal/venv/bin/python -m pipal
+WorkingDirectory=/home/pi/pipal
 Restart=always
 RestartSec=5
 StandardOutput=journal

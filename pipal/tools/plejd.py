@@ -10,6 +10,9 @@ from bleak import BleakClient, BleakScanner
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+from pipal.core.paths import CREDENTIALS_DIR
+from pipal.core.tool import Tool
+
 _SUFFIX  = "6085-4726-be45-040c957391b5"
 SERVICE  = f"31ba0001-{_SUFFIX}"
 _AUTH    = f"31ba0009-{_SUFFIX}"
@@ -184,11 +187,18 @@ class PlejdConnection:
             self._client = None
 
 
-CREDENTIALS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plejd_credentials.json")
+CREDENTIALS_FILE = os.path.join(CREDENTIALS_DIR, "plejd_credentials.json")
 PLEJD_ADDRESS = 18  # Skrivbord
 
+DIM_GAMMA = 1.5
 
-class PlejdModule:
+
+def percent_to_dim(percent: float) -> int:
+    percent = max(0.0, min(100.0, float(percent)))
+    return round(255 * (percent / 100) ** DIM_GAMMA)
+
+
+class PlejdTool(Tool):
     def __init__(self, credentials_file: str = CREDENTIALS_FILE, address: int = PLEJD_ADDRESS):
         with open(credentials_file) as f:
             creds = json.load(f)
@@ -203,7 +213,13 @@ class PlejdModule:
         asyncio.run_coroutine_threadsafe(self._conn.warmup(), self._loop)
         asyncio.run_coroutine_threadsafe(self._conn._health_check_loop(), self._loop)
 
-    def put(self, dim: int | None):
+    def set_dim(self, percent: float):
+        self._submit(percent_to_dim(percent))
+
+    def off(self):
+        self._submit(None)
+
+    def _submit(self, dim: int | None):
         asyncio.run_coroutine_threadsafe(self._send(dim), self._loop)
 
     def stop(self):

@@ -1,6 +1,10 @@
-const VERSION = 'v2.12';
+const VERSION = 'v4.0';
 const CACHE = `pipal-${VERSION}`;
-const ASSETS = ['/', '/manifest.json', '/icon.svg'];
+const ASSETS = [
+  '/', '/manifest.json', '/icon.svg', '/app.js',
+  '/core/plugin.js', '/core/registry.js', '/core/keys.js', '/core/store.js', '/core/dom.js', '/core/settings.js', '/core/editor.js',
+  '/actions/spotify.js', '/actions/plejd.js', '/actions/facetime.js',
+];
 
 self.addEventListener('install', event => {
   event.waitUntil(

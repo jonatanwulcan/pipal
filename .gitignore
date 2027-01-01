@@ -11,3 +11,4 @@ pwa/.firebase/
 terraform/.terraform/
 terraform/terraform.tfstate
 terraform/terraform.tfstate.backup
+firebase_service_account.json

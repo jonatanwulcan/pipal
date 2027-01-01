@@ -114,6 +114,13 @@ resource "google_firebaserules_ruleset" "firestore" {
         rules_version = '2';
         service cloud.firestore {
           match /databases/{database}/documents {
+            match /secrets/{document} {
+              allow read, write: if request.auth != null
+                && request.auth.token.email in [
+                  'jonatan.wulcan@gmail.com',
+                  'karin.wulcan@gmail.com'
+                ];
+            }
             match /configuration/{document} {
               allow read;
               allow write: if request.auth != null
@@ -136,6 +143,27 @@ resource "google_firebaserules_release" "firestore" {
   name         = "cloud.firestore"
   ruleset_name = google_firebaserules_ruleset.firestore.name
   project      = var.project_id
+}
+
+resource "google_service_account" "pi" {
+  project      = var.project_id
+  account_id   = "pipal-pi"
+  display_name = "Pi Pal device"
+}
+
+resource "google_project_iam_member" "pi_firestore_viewer" {
+  project = var.project_id
+  role    = "roles/datastore.viewer"
+  member  = "serviceAccount:${google_service_account.pi.email}"
+}
+
+resource "google_service_account_key" "pi" {
+  service_account_id = google_service_account.pi.name
+}
+
+output "pi_service_account_key" {
+  value     = google_service_account_key.pi.private_key
+  sensitive = true
 }
 
 output "hosting_url" {

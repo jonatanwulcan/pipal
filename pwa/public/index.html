@@ -126,11 +126,16 @@
     .config-key {
       font-size: 1rem;
       font-weight: 700;
-      width: 26px;
+      width: 7.5rem;
       flex-shrink: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .config-meta {
       flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
       font-size: 0.8rem;
       opacity: 0.4;
     }
@@ -159,21 +164,37 @@
       font-weight: 600;
       opacity: 0.7;
     }
-    .modal-textarea {
+    body.modal-open { overflow: hidden; }
+    .modal-overlay { touch-action: none; }
+    .modal-card { max-height: 90dvh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+    .steps { display: flex; flex-direction: column; gap: 10px; }
+    .step-card {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-head { display: flex; gap: 8px; align-items: center; }
+    .step-head select { flex: 1; }
+    .fields { display: flex; flex-direction: column; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; opacity: 0.85; }
+    .field-input {
       width: 100%;
-      min-height: 120px;
       background: rgba(255,255,255,0.07);
       border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 12px;
+      border-radius: 10px;
       color: #fff;
-      font-size: 0.95rem;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      padding: 14px;
+      font-size: 1rem;
+      font-family: inherit;
+      padding: 12px;
       outline: none;
-      resize: none;
     }
-    .modal-textarea::placeholder { color: rgba(255,255,255,0.25); }
-    .modal-textarea--error { border-color: #e74c3c; }
+    .field-input option, .field-input optgroup { color: #000; }
+    #view-settings { display: flex; flex-direction: column; height: 100dvh; }
+    #settings-body .modal-ok-btn { margin-top: 8px; }
+    .modal-error { color: #e74c3c; font-size: 0.85rem; min-height: 1em; }
     .modal-actions {
       display: flex;
       gap: 10px;
@@ -250,12 +271,12 @@
   <div id="edit-modal" class="modal-overlay" hidden>
     <div class="modal-card">
       <div class="modal-title" id="modal-title"></div>
-      <textarea id="modal-textarea" class="modal-textarea"
-        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-        placeholder="Paste Spotify track or album link…"></textarea>
+      <select id="action-select" class="field-input"></select>
+      <div id="fields" class="fields"></div>
+      <div class="modal-error" id="modal-error"></div>
       <div class="modal-actions">
         <button class="modal-cancel-btn" id="modal-cancel">Cancel</button>
-        <button class="modal-ok-btn" id="modal-ok">OK</button>
+        <button class="modal-ok-btn" id="modal-ok">Save</button>
       </div>
     </div>
   </div>
@@ -263,224 +284,22 @@
   <div id="view-home" hidden>
     <div class="home-header">
       <h1>Pipal <span id="sw-version" style="font-size:0.55em; opacity:0.45; font-weight:400;"></span></h1>
-      <button class="btn-text" id="btn-home-signout">Sign out</button>
+      <div>
+        <button class="btn-text" id="btn-settings">Settings</button>
+        <button class="btn-text" id="btn-home-signout">Sign out</button>
+      </div>
     </div>
     <div class="config-list" id="config-list"></div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js';
-    import { getAuth, signInWithRedirect, getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signOut }
-      from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js';
-    import { getFirestore, doc, onSnapshot, updateDoc, serverTimestamp }
-      from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js';
+  <div id="view-settings" hidden>
+    <div class="home-header">
+      <h1>Settings</h1>
+      <button class="btn-text" id="btn-settings-back">Back</button>
+    </div>
+    <div class="config-list" id="settings-body"></div>
+  </div>
 
-    const ALLOWED = ['jonatan.wulcan@gmail.com', 'karin.wulcan@gmail.com'];
-
-    const SONG_KEYS = [
-      'A','B','C','D','E','F','G','H','I','J','K','L','M',
-      'N','O','P','Q','R','S','T','U','V','W','X','Y','Z',
-      'Å','Ä','Ö',
-    ];
-
-    const app = initializeApp({
-      apiKey: 'AIzaSyAdcZU_5I3ix69F8RCBM0luvAlrNm79-hk',
-      authDomain: 'pipal-app.web.app',
-      projectId: 'pipal-app',
-      appId: '1:385517912582:web:4efba816df58149de2f987',
-    });
-
-    const auth = getAuth(app);
-    const db   = getFirestore(app);
-    const provider  = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    const configRef = doc(db, 'configuration', 'main');
-
-    // In-memory state: { A: { trackId, albumId, name, updatedAt: Date|null }, ... }
-    let keybindings = {};
-    let configUnsub = null;
-
-    function show(id) {
-      document.querySelectorAll('[id^="view-"]').forEach(el => { el.hidden = true; });
-      document.getElementById(id).hidden = false;
-    }
-
-    function parseSpotifyLink(input) {
-      const trackMatch = input.match(/open\.spotify\.com\/track\/([A-Za-z0-9]+)/);
-      if (trackMatch) return { type: 'track', id: trackMatch[1] };
-      const albumMatch = input.match(/open\.spotify\.com\/album\/([A-Za-z0-9]+)/);
-      if (albumMatch) return { type: 'album', id: albumMatch[1] };
-      if (/^[A-Za-z0-9]{22}$/.test(input.trim())) return { type: 'track', id: input.trim() };
-      return null;
-    }
-
-    async function lookupName(parsed) {
-      const idToken = await auth.currentUser.getIdToken();
-      const endpoint = parsed.type === 'track' ? 'tracks' : 'albums';
-      const resp = await fetch(`/api/${endpoint}?ids=${parsed.id}`, {
-        headers: { 'Authorization': `Bearer ${idToken}` },
-      });
-      const data = await resp.json();
-      const name = data[parsed.id]?.name;
-      if (!name) throw new Error(`Name lookup failed for ${parsed.type} ${parsed.id}`);
-      return name;
-    }
-
-    function itemLabel(key) {
-      return keybindings[key]?.name || '—';
-    }
-
-    function makeDisplayRow(key) {
-      const row = document.createElement('div');
-      row.className = 'config-row';
-      row.dataset.key = key;
-
-      const keyEl = document.createElement('span');
-      keyEl.className = 'config-key';
-      keyEl.textContent = key;
-
-      const meta = document.createElement('span');
-      meta.className = 'config-meta';
-      meta.textContent = itemLabel(key);
-
-      row.appendChild(keyEl);
-      row.appendChild(meta);
-      row.addEventListener('click', () => openEditModal(key));
-      return row;
-    }
-
-    let editingKey = null;
-
-    function openEditModal(key) {
-      editingKey = key;
-      document.getElementById('modal-title').textContent = `Key ${key}`;
-      const ta = document.getElementById('modal-textarea');
-      ta.value = '';
-      ta.classList.remove('modal-textarea--error');
-      document.getElementById('modal-ok').disabled = false;
-      document.getElementById('edit-modal').hidden = false;
-      ta.focus();
-    }
-
-    function closeEditModal() {
-      document.getElementById('edit-modal').hidden = true;
-      editingKey = null;
-    }
-
-    function renderConfigList() {
-      const list = document.getElementById('config-list');
-      list.innerHTML = '';
-
-      const title = document.createElement('div');
-      title.className = 'config-section-title';
-      title.textContent = 'Song keys';
-      list.appendChild(title);
-
-      for (const key of SONG_KEYS) {
-        list.appendChild(makeDisplayRow(key));
-      }
-    }
-
-    function refreshItemLabels() {
-      for (const key of SONG_KEYS) {
-        const row = document.querySelector(`[data-key="${key}"]`);
-        if (row) row.querySelector('.config-meta').textContent = itemLabel(key);
-      }
-    }
-
-    function startConfigListener() {
-      let initialRender = true;
-      configUnsub = onSnapshot(configRef, (snap) => {
-        const data = snap.exists() ? (snap.data().keybindings ?? {}) : {};
-        for (const key of SONG_KEYS) {
-          const v = data[key];
-          keybindings[key] = { trackId: v?.trackId ?? '', albumId: v?.albumId ?? '', name: v?.name ?? '', updatedAt: v?.updatedAt ?? null };
-        }
-        if (initialRender) {
-          renderConfigList();
-          initialRender = false;
-        } else {
-          refreshItemLabels();
-        }
-      }, (e) => console.error('Config listener error', e));
-    }
-
-    if (!window.navigator.standalone) {
-      show('view-install');
-    } else {
-      show('view-loading');
-
-      getRedirectResult(auth).catch(e => console.error('Redirect result error', e));
-
-      onAuthStateChanged(auth, (user) => {
-        if (configUnsub) { configUnsub(); configUnsub = null; }
-        if (!user) {
-          show('view-signin');
-          return;
-        }
-        if (!ALLOWED.includes(user.email)) {
-          document.getElementById('unauthorized-signed-in-as').textContent = `Signed in as ${user.email}`;
-          show('view-unauthorized');
-          return;
-        }
-        show('view-home');
-        startConfigListener();
-      });
-
-      document.getElementById('btn-signin').addEventListener('click', () => {
-        signInWithRedirect(auth, provider);
-      });
-
-      document.getElementById('btn-signout').addEventListener('click', () => signOut(auth));
-      document.getElementById('btn-home-signout').addEventListener('click', () => signOut(auth));
-
-      document.getElementById('modal-cancel').addEventListener('click', closeEditModal);
-
-      document.getElementById('modal-ok').addEventListener('click', async () => {
-        const key = editingKey;
-        const ta = document.getElementById('modal-textarea');
-        const okBtn = document.getElementById('modal-ok');
-        const parsed = parseSpotifyLink(ta.value.trim());
-        if (!parsed) {
-          ta.classList.add('modal-textarea--error');
-          return;
-        }
-        okBtn.disabled = true;
-        try {
-          const name = await lookupName(parsed);
-          const firestoreData = parsed.type === 'track'
-            ? { trackId: parsed.id, albumId: '', name, updatedAt: serverTimestamp() }
-            : { albumId: parsed.id, trackId: '', name, updatedAt: serverTimestamp() };
-          await updateDoc(configRef, {
-            [`keybindings.${key}`]: firestoreData,
-          });
-          keybindings[key] = { trackId: firestoreData.trackId, albumId: firestoreData.albumId, name, updatedAt: new Date() };
-          const row = document.querySelector(`[data-key="${key}"]`);
-          if (row) row.querySelector('.config-meta').textContent = itemLabel(key);
-          closeEditModal();
-        } catch (e) {
-          console.error('Failed to save', e);
-          okBtn.disabled = false;
-          ta.classList.add('modal-textarea--error');
-        }
-      });
-    }
-
-    if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload());
-      navigator.serviceWorker.addEventListener('message', event => {
-        if (event.data?.type === 'VERSION') {
-          document.getElementById('sw-version').textContent = event.data.version;
-          document.getElementById('signin-version').textContent = event.data.version;
-        }
-      });
-      const askVersion = () => navigator.serviceWorker.controller?.postMessage({ type: 'GET_VERSION' });
-      askVersion();
-      navigator.serviceWorker.ready.then(askVersion);
-      reg.update();
-      setInterval(() => reg.update(), 10000);
-    }
-  </script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

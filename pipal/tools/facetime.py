@@ -5,13 +5,17 @@ import smtplib
 import threading
 from email.message import EmailMessage
 
+from pipal.core.paths import CREDENTIALS_DIR
+from pipal.core.tool import Tool
+from pipal.core.secrets import SecretDoc
+
 SMTP_HOST = "smtp.mail.me.com"
 SMTP_PORT = 587
 
-CREDENTIALS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "facetime_credentials.json")
+CREDENTIALS_FILE = os.path.join(CREDENTIALS_DIR, "facetime_credentials.json")
 
 
-class FacetimeModule:
+class FacetimeTool(Tool):
     """Sends a trigger email to the iPad's own iCloud account. Each contact name
     maps to a high-entropy random subject line; a Shortcuts automation on the
     iPad matches on that subject to start a FaceTime call to the right person."""
@@ -21,20 +25,22 @@ class FacetimeModule:
             creds = json.load(f)
         self._username = creds["username"]
         self._password = creds["password"]
-        self._contacts = creds["contacts"]
+        self._contacts = SecretDoc("facetime")
         self._queue = queue.SimpleQueue()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self.is_busy = False
 
     def start(self):
+        self._contacts.start()
         self._thread.start()
 
-    def put(self, contact_name: str):
+    def call(self, contact_name: str):
         self._queue.put(contact_name)
 
     def stop(self):
         self._queue.put(None)
         self._thread.join()
+        self._contacts.stop()
 
     def _run(self):
         while True:
@@ -51,7 +57,7 @@ class FacetimeModule:
                 self.is_busy = False
 
     def _send(self, contact_name: str):
-        subject = self._contacts.get(contact_name)
+        subject = (self._contacts.data.get("contacts") or {}).get(contact_name)
         if not subject:
             print(f"Facetime: no trigger configured for contact '{contact_name}'", flush=True)
             return

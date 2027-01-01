@@ -5,6 +5,8 @@ import time
 import soco
 from soco.plugins.sharelink import ShareLinkPlugin
 
+from pipal.core.tool import Tool
+
 SPEAKER_NAME = "Dags Room"
 VOLUME = 20
 
@@ -12,7 +14,7 @@ VOLUME = 20
 _STOP = object()
 
 
-class SonosModule:
+class SpotifyTool(Tool):
     def __init__(self, speaker_name: str = SPEAKER_NAME, volume: int = VOLUME):
         self._speaker_name = speaker_name
         self._volume = volume
@@ -24,7 +26,7 @@ class SonosModule:
     def start(self):
         self._thread.start()
 
-    def put(self, urls):
+    def play(self, urls):
         """Accepts a single share link URL or a list of URLs to play in order."""
         self._cancel.set()
         self._queue.put(urls)
