@@ -112,10 +112,14 @@ export function createEditor({ registry, store, ctx }) {
     $('modal-ok').disabled = false;
     for (const step of bindings[key.id] ?? []) addCard(step);
     $('edit-modal').hidden = false;
+    $('view-home').inert = true;
+    document.body.classList.add('modal-open');
   }
 
   function closeEditor() {
     $('edit-modal').hidden = true;
+    $('view-home').inert = false;
+    document.body.classList.remove('modal-open');
     editing = null;
   }
 

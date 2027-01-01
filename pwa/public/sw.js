@@ -1,4 +1,4 @@
-const VERSION = 'v3.3';
+const VERSION = 'v3.4';
 const CACHE = `pipal-${VERSION}`;
 const ASSETS = [
   '/', '/manifest.json', '/icon.svg', '/app.js',

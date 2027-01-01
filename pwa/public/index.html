@@ -164,7 +164,9 @@
       font-weight: 600;
       opacity: 0.7;
     }
-    .modal-card { max-height: 90dvh; overflow-y: auto; }
+    body.modal-open { overflow: hidden; }
+    .modal-overlay { touch-action: none; }
+    .modal-card { max-height: 90dvh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
     .steps { display: flex; flex-direction: column; gap: 10px; }
     .step-card {
       background: rgba(255,255,255,0.05);
