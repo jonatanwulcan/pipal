@@ -144,6 +144,7 @@ export function createEditor({ registry, store, ctx }) {
   }
 
   $('modal-cancel').addEventListener('click', closeEditor);
+  $('edit-modal').addEventListener('click', e => { if (e.target === e.currentTarget) closeEditor(); });
   $('modal-ok').addEventListener('click', save);
   $('modal-add').addEventListener('click', () => addCard(null));
 
