@@ -12,15 +12,14 @@ REMOTE_DIR="$REMOTE_HOME/pipal"
 
 ssh "$HOST" "mkdir -p $REMOTE_DIR/systemd"
 
-scp pipal.py "$HOST:$REMOTE_DIR/pipal.py"
-scp plejd.py "$HOST:$REMOTE_DIR/plejd.py"
-scp sonos.py "$HOST:$REMOTE_DIR/sonos.py"
-scp stories.py "$HOST:$REMOTE_DIR/stories.py"
-scp facetime.py "$HOST:$REMOTE_DIR/facetime.py"
+ssh "$HOST" "sudo rm -rf $REMOTE_DIR/pipal $REMOTE_DIR/pipal.py $REMOTE_DIR/plejd.py $REMOTE_DIR/sonos.py $REMOTE_DIR/stories.py $REMOTE_DIR/facetime.py"
+scp -r pipal "$HOST:$REMOTE_DIR/pipal"
 scp "$SERVICE_FILE" "$HOST:$REMOTE_DIR/$SERVICE_FILE"
 scp requirements.txt "$HOST:$REMOTE_DIR/requirements.txt"
 scp plejd_credentials.json "$HOST:$REMOTE_DIR/plejd_credentials.json"
 scp facetime_credentials.json "$HOST:$REMOTE_DIR/facetime_credentials.json"
+scp firebase_service_account.json "$HOST:$REMOTE_DIR/firebase_service_account.json"
+ssh "$HOST" "chmod 600 $REMOTE_DIR/firebase_service_account.json"
 
 ssh "$HOST" "sed -i 's|/home/pi/pipal|$REMOTE_DIR|g' $REMOTE_DIR/$SERVICE_FILE"
 

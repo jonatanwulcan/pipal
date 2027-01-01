@@ -12,7 +12,7 @@ VOLUME = 20
 _STOP = object()
 
 
-class SonosModule:
+class SonosPlayer:
     def __init__(self, speaker_name: str = SPEAKER_NAME, volume: int = VOLUME):
         self._speaker_name = speaker_name
         self._volume = volume
