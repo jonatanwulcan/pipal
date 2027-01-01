@@ -7,9 +7,9 @@ import { createRegistry } from './core/registry.js';
 import { createStore } from './core/store.js';
 import { createEditor } from './core/editor.js';
 import { createSettings } from './core/settings.js';
-import spotify from './plugins/spotify.js';
-import plejd from './plugins/plejd.js';
-import facetime from './plugins/facetime.js';
+import spotify from './actions/spotify.js';
+import plejd from './actions/plejd.js';
+import facetime from './actions/facetime.js';
 
 const ALLOWED = ['jonatan.wulcan@gmail.com', 'karin.wulcan@gmail.com'];
 

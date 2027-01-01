@@ -5,7 +5,8 @@ import smtplib
 import threading
 from email.message import EmailMessage
 
-from pipal.core.plugin import CREDENTIALS_DIR, Plugin
+from pipal.core.paths import CREDENTIALS_DIR
+from pipal.core.tool import Tool
 from pipal.core.secrets import SecretDoc
 
 SMTP_HOST = "smtp.mail.me.com"
@@ -14,12 +15,10 @@ SMTP_PORT = 587
 CREDENTIALS_FILE = os.path.join(CREDENTIALS_DIR, "facetime_credentials.json")
 
 
-class FacetimePlugin(Plugin):
+class FacetimeTool(Tool):
     """Sends a trigger email to the iPad's own iCloud account. Each contact name
     maps to a high-entropy random subject line; a Shortcuts automation on the
     iPad matches on that subject to start a FaceTime call to the right person."""
-
-    name = "facetime"
 
     def __init__(self, credentials_file: str = CREDENTIALS_FILE):
         with open(credentials_file) as f:
@@ -35,13 +34,8 @@ class FacetimePlugin(Plugin):
         self._contacts.start()
         self._thread.start()
 
-    def execute(self, action: str, params: dict):
-        if action != "call":
-            raise ValueError(f"unknown action '{action}'")
-        contact = params.get("contact")
-        if not isinstance(contact, str) or not contact:
-            raise ValueError("call needs a 'contact'")
-        self._queue.put(contact)
+    def call(self, contact_name: str):
+        self._queue.put(contact_name)
 
     def stop(self):
         self._queue.put(None)

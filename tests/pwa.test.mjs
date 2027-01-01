@@ -18,14 +18,14 @@ function localImports(file) {
 
 const inDir = (path, dir) => relative(join(PUBLIC, dir), path).split('/')[0] !== '..' && !relative(join(PUBLIC, dir), path).startsWith('..');
 
-test('core does not depend on plugins', () => {
+test('core does not depend on actions', () => {
   for (const file of jsFiles('core'))
     for (const imp of localImports(file))
-      assert.ok(!inDir(imp, 'plugins'), `${relative(PUBLIC, file)} imports ${relative(PUBLIC, imp)}`);
+      assert.ok(!inDir(imp, 'actions'), `${relative(PUBLIC, file)} imports ${relative(PUBLIC, imp)}`);
 });
 
-test('plugins depend only on core, not on each other', () => {
-  for (const file of jsFiles('plugins'))
+test('actions depend only on core, not on each other', () => {
+  for (const file of jsFiles('actions'))
     for (const imp of localImports(file))
       assert.ok(inDir(imp, 'core'), `${relative(PUBLIC, file)} imports ${relative(PUBLIC, imp)}`);
 });

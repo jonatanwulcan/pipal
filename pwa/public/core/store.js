@@ -5,7 +5,7 @@ export function createStore(db) {
   const ref = doc(db, 'configuration', 'main');
   return {
     subscribe(onChange, onError) {
-      return onSnapshot(ref, snap => onChange(snap.exists() ? (snap.data().bindings ?? {}) : {}), onError);
+      return onSnapshot(ref, snap => onChange(snap.exists() ? (snap.data().actions ?? {}) : {}), onError);
     },
     subscribeSecret(pluginId, onChange, onError) {
       return onSnapshot(doc(db, 'secrets', pluginId), snap => onChange(snap.exists() ? snap.data() : {}), onError);
@@ -13,8 +13,8 @@ export function createStore(db) {
     saveSecret(pluginId, field, map) {
       return setDoc(doc(db, 'secrets', pluginId), { [field]: map }, { merge: true });
     },
-    save(keyId, steps) {
-      return updateDoc(ref, { [`bindings.${keyId}`]: steps.length ? steps : deleteField() });
+    save(keyId, binding) {
+      return updateDoc(ref, { [`actions.${keyId}`]: binding ?? deleteField() });
     },
   };
 }

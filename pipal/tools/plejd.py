@@ -10,7 +10,8 @@ from bleak import BleakClient, BleakScanner
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-from pipal.core.plugin import CREDENTIALS_DIR, Plugin
+from pipal.core.paths import CREDENTIALS_DIR
+from pipal.core.tool import Tool
 
 _SUFFIX  = "6085-4726-be45-040c957391b5"
 SERVICE  = f"31ba0001-{_SUFFIX}"
@@ -197,9 +198,7 @@ def percent_to_dim(percent: float) -> int:
     return round(255 * (percent / 100) ** DIM_GAMMA)
 
 
-class PlejdPlugin(Plugin):
-    name = "plejd"
-
+class PlejdTool(Tool):
     def __init__(self, credentials_file: str = CREDENTIALS_FILE, address: int = PLEJD_ADDRESS):
         with open(credentials_file) as f:
             creds = json.load(f)
@@ -214,15 +213,13 @@ class PlejdPlugin(Plugin):
         asyncio.run_coroutine_threadsafe(self._conn.warmup(), self._loop)
         asyncio.run_coroutine_threadsafe(self._conn._health_check_loop(), self._loop)
 
-    def execute(self, action: str, params: dict):
-        if action == "set_dim":
-            if not isinstance(params.get("percent"), (int, float)):
-                raise ValueError("set_dim needs a numeric 'percent'")
-            dim = percent_to_dim(params["percent"])
-        elif action == "off":
-            dim = None
-        else:
-            raise ValueError(f"unknown action '{action}'")
+    def set_dim(self, percent: float):
+        self._submit(percent_to_dim(percent))
+
+    def off(self):
+        self._submit(None)
+
+    def _submit(self, dim: int | None):
         asyncio.run_coroutine_threadsafe(self._send(dim), self._loop)
 
     def stop(self):

@@ -1,36 +1,35 @@
-from .plugin import Plugin
+from .action import ActionPlugin
+from .tool import Tool
 
 
-class PluginRegistry:
-    def __init__(self, plugins: list[Plugin] = ()):
-        self._plugins: dict[str, Plugin] = {}
-        for plugin in plugins:
-            self.register(plugin)
-
-    def register(self, plugin: Plugin) -> None:
-        if plugin.name in self._plugins:
-            raise ValueError(f"duplicate plugin '{plugin.name}'")
-        self._plugins[plugin.name] = plugin
+class Registry:
+    def __init__(self, tools: list[Tool] = (), action_plugins: list[ActionPlugin] = ()):
+        self._tools = list(tools)
+        self._action_plugins: dict[str, ActionPlugin] = {}
+        for plugin in action_plugins:
+            if plugin.name in self._action_plugins:
+                raise ValueError(f"duplicate action plugin '{plugin.name}'")
+            self._action_plugins[plugin.name] = plugin
 
     def start(self) -> None:
-        for plugin in self._plugins.values():
-            plugin.start()
+        for tool in self._tools:
+            tool.start()
 
     def stop(self) -> None:
-        for plugin in self._plugins.values():
-            plugin.stop()
+        for tool in self._tools:
+            tool.stop()
 
     @property
     def is_busy(self) -> bool:
-        return any(p.is_busy for p in self._plugins.values())
+        return any(t.is_busy for t in self._tools)
 
-    def dispatch(self, step: dict) -> None:
-        name = step.get("plugin")
-        plugin = self._plugins.get(name)
+    def dispatch(self, binding: dict) -> None:
+        name = binding.get("plugin")
+        plugin = self._action_plugins.get(name)
         if plugin is None:
-            print(f"Core: no plugin '{name}' (step skipped)", flush=True)
+            print(f"Core: no action plugin '{name}'", flush=True)
             return
         try:
-            plugin.execute(step.get("action"), step.get("params") or {})
+            plugin.execute(binding.get("action"), binding.get("params") or {})
         except Exception as e:
-            print(f"Core: {name}.{step.get('action')} failed: {e}", flush=True)
+            print(f"Core: {name}.{binding.get('action')} failed: {e}", flush=True)

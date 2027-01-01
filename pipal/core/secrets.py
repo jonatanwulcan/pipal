@@ -3,7 +3,7 @@ import os
 from google.cloud import firestore
 from google.oauth2 import service_account
 
-from .plugin import CREDENTIALS_DIR
+from .paths import CREDENTIALS_DIR
 
 SERVICE_ACCOUNT_FILE = os.path.join(CREDENTIALS_DIR, "firebase_service_account.json")
 

@@ -5,24 +5,44 @@ import evdev
 from evdev import InputDevice, ecodes
 
 from pipal.core.config import BindingsStore
-from pipal.core.registry import PluginRegistry
-from pipal.plugins.facetime import FacetimePlugin
-from pipal.plugins.plejd import PlejdPlugin
-from pipal.plugins.spotify import SpotifyPlugin
+from pipal.actions.facetime import FacetimeActions
+from pipal.actions.plejd import PlejdActions
+from pipal.actions.spotify import SpotifyActions
+from pipal.core.registry import Registry
+from pipal.tools.facetime import FacetimeTool
+from pipal.tools.plejd import PlejdTool
+from pipal.tools.spotify import SpotifyTool
 
 ALL_LEDS = [ecodes.LED_NUML, ecodes.LED_CAPSL, ecodes.LED_SCROLLL]
 
-PLUGIN_FACTORIES = [SpotifyPlugin, PlejdPlugin, FacetimePlugin]
+TOOL_FACTORIES = {
+    "spotify": SpotifyTool,
+    "plejd": PlejdTool,
+    "facetime": FacetimeTool,
+}
+
+ACTION_FACTORIES = [
+    lambda t: SpotifyActions(t["spotify"]),
+    lambda t: PlejdActions(t["plejd"]),
+    lambda t: FacetimeActions(t["facetime"], t["plejd"], t["spotify"]),
+]
 
 
 def build_registry():
-    registry = PluginRegistry()
-    for factory in PLUGIN_FACTORIES:
+    tools = {}
+    for name, factory in TOOL_FACTORIES.items():
         try:
-            registry.register(factory())
+            tools[name] = factory()
         except Exception as e:
-            print(f"Plugin {factory.__name__} disabled: {e}", flush=True)
-    return registry
+            print(f"Tool {name} disabled: {e}", flush=True)
+
+    action_plugins = []
+    for factory in ACTION_FACTORIES:
+        try:
+            action_plugins.append(factory(tools))
+        except KeyError as e:
+            print(f"Action plugin skipped, missing tool {e}", flush=True)
+    return Registry(list(tools.values()), action_plugins)
 
 
 def key_names(code):
@@ -84,9 +104,9 @@ def main():
                 continue
 
             bindings = store.bindings
-            steps = next((bindings[n] for n in key_names(event.code) if n in bindings), None)
-            for step in steps or []:
-                registry.dispatch(step)
+            binding = next((bindings[n] for n in key_names(event.code) if n in bindings), None)
+            if binding:
+                registry.dispatch(binding)
     finally:
         led_stop.set()
         led_thread.join(timeout=0.5)

@@ -17,8 +17,8 @@ class BindingsStore:
         snap = ref.get()
         if not snap.exists:
             raise RuntimeError("Firestore: configuration document not found")
-        self.bindings = parse_bindings(snap.get("bindings"))
-        print(f"Firestore: loaded bindings for {len(self.bindings)} keys", flush=True)
+        self.bindings = parse_bindings(snap.get("actions"))
+        print(f"Firestore: loaded actions for {len(self.bindings)} keys", flush=True)
         for line in describe_changes({}, self.bindings):
             print(line, flush=True)
 
@@ -31,7 +31,7 @@ class BindingsStore:
                 print("Firestore: configuration document missing in snapshot", flush=True)
                 continue
             try:
-                new = parse_bindings(snap.get("bindings"))
+                new = parse_bindings(snap.get("actions"))
                 lines = describe_changes(self.bindings, new)
                 self.bindings = new
                 if lines:
